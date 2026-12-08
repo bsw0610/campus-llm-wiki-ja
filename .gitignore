@@ -11,3 +11,6 @@ __pycache__/
 .cache/
 .pytest_cache/
 outputs/.generated/
+
+# 各自のPCだけの設定（Claude Code）
+.claude/settings.local.json

@@ -404,6 +404,26 @@ class RawTests(VaultCase):
                 self.assertEqual(self.cli('register-raw', target)[0], 2)
                 self.assertIsNone(self.manifest_bytes())
 
+    def test_register_rejects_obsidian_link_characters_in_new_paths(self):
+        for name in ('raw/web/a#b.md', 'raw/web/a^b.md', 'raw/web/a|b.md', 'raw/web/a[b].md',
+                     'raw/web/#tag/source.md'):
+            with self.subTest(name):
+                self.write(name, 'x\n')
+                code, _, err = self.cli('register-raw', name)
+                self.assertEqual(code, 2)
+                self.assertIn('Obsidian link characters', err)
+                self.assertIsNone(self.manifest_bytes())
+
+    def test_already_registered_path_with_link_character_still_reports_unchanged(self):
+        name = 'raw/web/記事メモ(#タグ).md'
+        self.write(name, 'x\n')
+        digest = hashlib.sha256(b'x\n').hexdigest()
+        manifest = json.dumps({'schema_version': 1, 'files': {name: {'sha256': digest, 'registered': '2026-09-01'}}},
+                              ensure_ascii=False, indent=2) + '\n'
+        (self.root / 'raw/manifest.json').write_text(manifest, 'utf-8')
+        self.assertEqual(wiki_lint.register_raw(self.root, name, TODAY), 'unchanged')
+        self.assertEqual(self.manifest_bytes(), manifest.encode('utf-8'))
+
     def test_corrupt_manifest_stops_register_and_is_lint_error(self):
         valid_hash = 'a' * 64
         cases = {

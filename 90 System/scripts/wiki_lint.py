@@ -64,6 +64,7 @@ STALE_DAYS = 180
 REVIEW_SOON_DAYS = 14     # health brief: review_after within this many days
 
 DATE_RE = re.compile(r'\d{4}-\d{2}-\d{2}')
+RAW_RESERVED_CHARS = '#^|[]'  # register-raw refuses new paths containing these (Obsidian link syntax)
 HEADING_RE = re.compile(r' {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$')
 SETEXT_RE = re.compile(r' {0,3}(=+|-+)[ \t]*')
 BLOCK_ID_RE = re.compile(r'(?:^|\s)\^([A-Za-z0-9-]+)[ \t]*$', re.M)
@@ -1039,6 +1040,12 @@ def register_raw(root, target, today):
                 return 'unchanged'
             raise DataError(f'{rel} is already registered with a different hash; baseline kept. '
                             'Register a corrected copy as a new file instead.')
+        reserved = sorted({c for c in rel if c in RAW_RESERVED_CHARS})
+        if reserved:
+            # Obsidian reads these as heading/block/alias/link syntax inside [[...]], so a link to the
+            # file breaks; raw is immutable, so the name could never be fixed after registration.
+            raise UsageError(f'register-raw: path contains Obsidian link characters {" ".join(reserved)}; '
+                             'rename the file before registering')
         files[rel] = {'sha256': digest, 'registered': today.isoformat()}
         payload = json.dumps({'schema_version': 1, 'files': dict(sorted(files.items()))},
                              ensure_ascii=False, indent=2) + '\n'
